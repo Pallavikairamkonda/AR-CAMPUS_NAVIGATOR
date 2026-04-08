@@ -1,0 +1,13 @@
+# render.yaml — Deploy to Render.com (free HTTPS hosting)
+# Render reads this file automatically when you connect your repo
+services:
+  - type: web
+    name: ar-campus-navigator
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: cd backend && python -c "import sys; sys.path.insert(0,'.'); from models.database import init_db; init_db()" && gunicorn -w 2 -b 0.0.0.0:$PORT app:app
+    envVars:
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: DB_PATH
+        value: /opt/render/project/src/database/campus.db

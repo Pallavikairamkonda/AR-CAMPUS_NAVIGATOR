@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="theme-color" content="#1d4ed8"/>
+  <title>AR Campus Navigator</title>
+
+  <!-- Leaflet.js — free OpenStreetMap, no API key needed -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@700;800&display=swap" rel="stylesheet"/>
+
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════
+     FULL-SCREEN MAP  (Leaflet draws here)
+════════════════════════════════════════════════════════ -->
+<div id="lmap"></div>
+
+<!-- ════════════════════════════════════════════════════════
+     TOP BAR
+════════════════════════════════════════════════════════ -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">◈</div>
+    <span>Campus<b>Nav</b></span>
+  </div>
+  <div class="gps-chip" id="gpsChip">
+    <div class="gps-dot" id="gpsDot"></div>
+    <span id="gpsLabel">Locating…</span>
+  </div>
+  <div class="acc-chip" id="accChip" style="display:none">
+    ±<span id="accVal">—</span>m
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     SEARCH BAR  (tapping opens the destination sheet)
+════════════════════════════════════════════════════════ -->
+<div class="search-bar" id="searchBar">
+  <div class="search-icon">🎯</div>
+  <div class="search-text" id="searchText">Where do you want to go?</div>
+  <button class="search-clear hidden" id="clearBtn">✕</button>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     DESTINATION SHEET  (slides up from bottom)
+════════════════════════════════════════════════════════ -->
+<div class="dest-sheet" id="destSheet">
+  <div class="sheet-pill"></div>
+  <div class="sheet-title">Select Destination</div>
+  <div class="dest-grid" id="destGrid"></div>
+  <button class="go-btn" id="goBtn" disabled>▶&nbsp;&nbsp;Start Navigation</button>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     NAVIGATION PANEL  (shown while route is active)
+════════════════════════════════════════════════════════ -->
+<div class="nav-panel hidden" id="navPanel">
+
+  <!-- Route summary -->
+  <div class="nav-header">
+    <div>
+      <div class="nav-dist" id="navDist">— m</div>
+      <div class="nav-time" id="navTime">— min walk</div>
+    </div>
+    <button class="stop-btn" id="stopBtn">✕ Stop</button>
+  </div>
+
+  <!-- Current instruction -->
+  <div class="current-step">
+    <div class="step-arrow" id="stepArrow">↑</div>
+    <div class="step-words">
+      <div class="step-action"  id="stepAction">Starting navigation…</div>
+      <div class="step-toward" id="stepToward"></div>
+    </div>
+    <div class="step-meters" id="stepMeters">—</div>
+  </div>
+
+  <!-- All steps list -->
+  <div class="steps-scroll">
+    <ol class="steps-ol" id="stepsList"></ol>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     FLOATING ACTION BUTTONS
+════════════════════════════════════════════════════════ -->
+<button class="fab fab-locate" id="locateBtn" title="Go to my location">◎</button>
+<button class="fab fab-ar"     id="arBtn"     title="Open AR Camera">📷</button>
+
+<!-- ════════════════════════════════════════════════════════
+     AR FULL-SCREEN OVERLAY
+════════════════════════════════════════════════════════ -->
+<div class="ar-screen hidden" id="arScreen">
+
+  <!-- Camera feed (rear camera on phone) -->
+  <video id="camFeed" autoplay playsinline muted></video>
+
+  <!-- AR arrows drawn on this canvas on top of the camera -->
+  <canvas id="arCanvas"></canvas>
+
+  <!-- Top HUD: close button + compass -->
+  <div class="ar-top">
+    <button class="ar-close" id="arClose">✕ Close AR</button>
+    <div class="ar-compass">
+      <div class="ar-needle" id="arNeedle">N</div>
+    </div>
+  </div>
+
+  <!-- Bottom HUD: direction + distance + destination -->
+  <div class="ar-bottom">
+    <div class="ar-dir"  id="arDir">—</div>
+    <div class="ar-dist" id="arDist">— m</div>
+    <div class="ar-dest" id="arDest"></div>
+  </div>
+
+  <!-- Floating AR building labels -->
+  <div id="arLabels"></div>
+
+  <!-- Camera permission prompt -->
+  <div class="cam-ask" id="camAsk">
+    <div class="cam-card">
+      <div style="font-size:52px;margin-bottom:10px">📷</div>
+      <h3>Enable Camera</h3>
+      <p>Point your phone at the campus to see live AR navigation arrows overlaid on the real world</p>
+      <button class="go-btn" id="camAllowBtn" style="margin-top:14px">Allow Camera</button>
+      <button class="go-btn ghost" id="camSimBtn" style="margin-top:8px">Use Simulation Instead</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     ARRIVAL BANNER  (shown when user reaches destination)
+════════════════════════════════════════════════════════ -->
+<div class="arrival-banner hidden" id="arrivalBanner">
+  <div style="font-size:30px">🎉</div>
+  <div class="arrival-text" id="arrivalText">You have arrived!</div>
+  <button class="arrival-close" id="arrivalClose">Done</button>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     TOAST NOTIFICATIONS
+════════════════════════════════════════════════════════ -->
+<div id="toastBox"></div>
+
+<!-- ════════════════════════════════════════════════════════
+     LOADING SCREEN
+════════════════════════════════════════════════════════ -->
+<div class="loader-screen" id="loaderScreen">
+  <div class="loader-card">
+    <div class="spinner"></div>
+    <p id="loaderMsg">Loading campus map…</p>
+  </div>
+</div>
+
+<!-- Main JavaScript -->
+<script src="script.js"></script>
+</body>
+</html>
